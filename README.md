@@ -147,10 +147,10 @@ I used Claude (Claude Code) for this project. It analysed the starter data, prop
 
 ## Time log
 
-<!-- TODO Yash: real times only -->
 | Time | Work |
 |---|---|
-| | Reading the brief, data analysis and plan |
-| | Building the service and tests |
-| | Running on the real model and fixing problems |
-| | README and final checks |
+| 1 h to 1 h 15 min | Planning and understanding the requirements |
+| About 58 min | Building, including downloads and iterations |
+| 1 h | Reviewing and testing the code Claude generated |
+| 30 min | Creating the demo |
+| **About 3.5 to 3.75 h** | **Total** |
