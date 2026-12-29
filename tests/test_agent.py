@@ -48,6 +48,12 @@ def test_step_limit(store):
     assert r.steps == config.MAX_STEPS and "no building" in r.answer.lower()
 
 
+def test_asking_again_for_order_arguments_respects_the_step_limit(store):
+    lookups = [call("get_building", building=f"X{i}") for i in range(config.MAX_STEPS - 1)]
+    r, llm = run(store, "Raise a work order for the data centre chiller", *lookups, say("create_work_order"))
+    assert r.steps == len(llm.requests) == config.MAX_STEPS and store.work_orders() == []
+
+
 def test_no_tool_answer_is_challenged(store):
     r, llm = run(store, "chilled water?", say("All fine."), CHECK, say(GOOD))
     assert r.answer == GOOD and "not called a tool" in llm.requests[1][-1]["content"]

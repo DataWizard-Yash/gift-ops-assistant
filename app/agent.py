@@ -163,7 +163,7 @@ def answer(llm, store, session_id: str, message: str) -> Result:
         log.info("step %s calls=%s text=%r", res.steps, [c["name"] for c in calls], text)
 
         tried_order = any(c["name"] == "create_work_order" for c in calls + res.tool_calls)
-        if ctx.may_create and not tried_order and (malformed or not calls) and "order" not in nudged:
+        if ctx.may_create and not tried_order and (malformed or not calls) and "order" not in nudged and res.steps < config.MAX_STEPS:
             # The operator asked for an order but the model did not make a valid call: ask again for the arguments only.
             nudged.add("order")
             messages.append({"role": "user", "content": ORDER_NUDGE})
