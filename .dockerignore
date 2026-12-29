@@ -1,0 +1,9 @@
+.git
+.venv
+private
+runtime
+docs
+*.md
+!data/**/*.md
+__pycache__
+*.log
