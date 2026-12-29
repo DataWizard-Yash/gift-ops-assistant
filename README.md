@@ -1,5 +1,7 @@
 # GIFT City Ops Assistant
 
+[![CI](https://github.com/DataWizard-Yash/gift-ops-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/DataWizard-Yash/gift-ops-assistant/actions/workflows/ci.yml)
+
 A chat API for facility operators. A 3.4B model running on your own machine picks tools, reads the results and answers. Python does the arithmetic, applies the SOP limits and checks every answer before it is returned.
 
 ## Run it
@@ -32,6 +34,18 @@ docker compose exec api python -m pytest -q -p no:cacheprovider
 
 `./run_all.sh` does everything: start, tests, the 10 sample queries into `transcript.md`, then an API restart to show that work orders survive. It first clears this project's stored work orders and sessions.
 
+## Development
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+ruff check .
+mypy
+pytest --cov
+```
+
+CI runs the same checks on every push to `main`, then builds the image and runs the tests inside it. The tests need no model: 94 tests, 96% coverage including branches. They cover each SOP rule at its limits, model mistakes seen in real runs, and API restarts.
+
 ## Architecture
 
 ```
@@ -54,7 +68,7 @@ POST /chat -> agent loop -> Ollama (granite4.1:3b)
 | `app/store.py` | SQLite for work orders and sessions |
 | `app/llm.py` | Ollama client, recovery of tool calls written as text |
 
-There is no agent framework. The loop is about 85 lines and easy to follow in a debugger.
+There is no agent framework. The loop is about 85 lines and easy to follow in a debugger. The reasons and costs behind each main choice are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 **The loop.** Each step sends the conversation and tool schemas to the model. If it asks for tools, they run and the results go back. If it answers, the answer is checked. It stops after 6 model calls.
 
@@ -104,21 +118,21 @@ If that is over budget, the oldest turn is dropped first, then the oldest fact. 
 
 ## Results
 
-Measured on 29 December 2026 on a laptop with an AMD Ryzen 7 4800H and 16 GB RAM, CPU only, Ollama 0.40.26 (Docker in WSL, which had 7.5 GB).
+Measured on 30 December 2026 on a laptop with an AMD Ryzen 7 4800H and 16 GB RAM, CPU only, Ollama 0.40.26 (Docker in WSL, which had 7.5 GB).
 
 | | |
 |---|---|
 | Sample queries with the right facts | 10 of 10, all in the model's own words (`transcript.md`) |
-| Weak wording among those | Query 3 says the incident required activating the standby chiller. The SOP says to start it only if the duty chiller has tripped |
-| Time per answer | 3.5 to 32.7 seconds, 14.6 on average |
-| Memory | 2.9 GB for the model server, 43 MB for the API |
+| Weak wording among those | Query 3 says the incident required activating the standby chiller. The SOP says to start it only if the duty chiller has tripped. Query 4 says to log the peak "for at least 4 hours". The SOP asks for the peak and the hours above 9.0 °C |
+| Time per answer | 4.2 to 46.5 seconds, 18.6 on average |
+| Memory | 3.0 GB for the model server, 44 MB for the API |
 | Work orders | 1 created, still there after an API restart |
 
-I read the answers as well as running the quick check in `scripts/run_samples.py`, which only looks for key words.
+The quick check in `scripts/run_samples.py` only looks for key words, so the answers were also read against the expected facts in `docs/EXPECTED.md`.
 
 **What the first runs showed.** The first real run returned raw tool text for 8 of the 10 queries. I suspected empty replies. Logging the raw replies showed usable answers (two had factual slips, since fixed), but Granite writes `GIFT-D1` with a non-breaking hyphen and `Tower 2` with a narrow space, so the answer check rejected them. Both are now converted first.
 
-**Questions outside the sample list.** I also asked 14 other questions, on the version just before the last small fix (subscript digits). They found the building swap described above: asked about "Tower 9", the model reported Tower 1's average as Tower 9's. They also showed the answer check working: asked for a manager's phone number, the model made one up twice and both were blocked. Remaining weak answers are listed below.
+**Questions outside the sample list.** I also asked 14 other questions, on an earlier build, before the last fixes (subscript digits and the strict step limit). They found the building swap described above: asked about "Tower 9", the model reported Tower 1's average as Tower 9's. They also showed the answer check working: asked for a manager's phone number, the model made one up twice and both were blocked. Remaining weak answers are listed below.
 
 ## Known limitations
 
@@ -126,7 +140,6 @@ I read the answers as well as running the quick check in `scripts/run_samples.py
 - Wording can still be looser than the SOP. Seen in testing: "confirmed" leak where the SOP says suspected, "the system continues to monitor" when nothing does, and advice for PM2.5 above 150 given for readings above 100.
 - When a question cannot be answered from the data, such as a phone number, the reply is the nearest tool text and does not say plainly that the information is missing.
 - Results vary slightly between runs, even at temperature 0.
-- The Ollama image is not pinned to a version, so a later release could behave differently.
 - Numbers written as words ("four hours") are not checked.
 - SOP limits are written in Python. Editing an SOP file changes what search returns but not what `check_sop` applies.
 - `check_sop` always covers the whole week, not a chosen day.
