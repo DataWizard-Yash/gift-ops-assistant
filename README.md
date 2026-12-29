@@ -143,8 +143,7 @@ I read the answers as well as running the quick check in `scripts/run_samples.py
 
 ## How I used AI assistants
 
-<!-- TODO Yash: read this, and edit it until it is accurate -->
-I used Claude for this project. It analysed the starter data, proposed the design, and wrote most of the code, tests and this README. I set the direction, ran the service on my laptop and reviewed the result.
+I used Claude (Claude Code) for this project. It analysed the starter data, proposed the design, and wrote most of the code, tests and this README. It also ran the service on my laptop, tested it against the real model and fixed the problems it found. I set the direction, made the decisions and reviewed the result.
 
 ## Time log
 
