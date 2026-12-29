@@ -33,7 +33,7 @@ def fmt(t: datetime) -> str:
 class Dataset:
     def __init__(self, folder):
         self.buildings = {b["building_id"]: b for b in json.loads((folder / "buildings.json").read_text("utf-8"))}
-        self.series = defaultdict(dict)
+        self.series: defaultdict[tuple[str, str], dict[datetime, float]] = defaultdict(dict)
         with open(folder / "readings.csv", newline="", encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 t = datetime.fromisoformat(r["timestamp"]).astimezone(IST)
@@ -41,8 +41,10 @@ class Dataset:
         self.sops = {}
         for path in sorted((folder / "sops").glob("*.md")):
             text = path.read_text("utf-8").strip()
-            sop_id = re.search(r"SOP-[A-Z]\d+", text).group()
-            self.sops[sop_id] = {"title": text.splitlines()[0].lstrip("# "), "text": text}
+            sop_id = re.search(r"SOP-[A-Z]\d+", text)
+            if not sop_id:
+                raise ValueError(f"{path.name} has no SOP ID")
+            self.sops[sop_id.group()] = {"title": text.splitlines()[0].lstrip("# "), "text": text}
         times = [t for s in self.series.values() for t in s]
         self.first, self.last = min(times), max(times)
 
@@ -115,7 +117,7 @@ class Dataset:
 
 def runs(series: dict, test) -> list[list[datetime]]:
     """Groups of consecutive hours where test(time, value) is true."""
-    groups = []
+    groups: list[list[datetime]] = []
     for t in sorted(series):
         if not test(t, series[t]):
             continue

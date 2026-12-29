@@ -1,6 +1,7 @@
 """The five tools the model can call. Every result carries a plain-English `summary` written by code."""
 import json
 import re
+from collections.abc import Callable
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -63,7 +64,7 @@ def query_readings(a: QueryReadings, ctx) -> dict:
     unit, rows = UNITS[a.metric], []
     for b in targets:
         s = ds.values(b["building_id"], a.metric, start, end)
-        hi, lo = max(s, key=s.get), min(s, key=s.get)
+        hi, lo = max(s, key=s.__getitem__), min(s, key=s.__getitem__)
         row = {"building_id": b["building_id"], "name": b["name"], "max": s[hi], "max_at": fmt(hi),
                "min": s[lo], "min_at": fmt(lo), "average": round(sum(s.values()) / len(s), 2)}
         if a.metric in ("energy_kwh", "water_kl"):  # a total only makes sense for quantities, not temperatures
@@ -113,7 +114,7 @@ def search_sops(a: SearchSops, ctx) -> dict:
     sops, q = dataset().sops, _words(a.query)
     direct = [s for s in sops if s.lower() in a.query.lower()]
     score = {s: 3 * len(q & _words(d["title"])) + len(q & _words(d["text"])) for s, d in sops.items()}
-    best = direct[0] if direct else max(score, key=score.get)
+    best = direct[0] if direct else max(score, key=score.__getitem__)
     if not direct and score[best] == 0:
         titles = [d["title"] for d in sops.values()]
         return {"found": False, "available": titles, "summary": "No SOP matches that. Available SOPs: " + "; ".join(titles) + "."}
@@ -138,7 +139,7 @@ def create_work_order(a: CreateWorkOrder, ctx) -> dict:
             "summary": f"{state} {order['work_order_id']}, {order['priority']} to {order['team']}. {order['evidence']}"}
 
 
-TOOLS = {
+TOOLS: dict[str, tuple[type[Args], Callable[..., dict], str]] = {
     "get_building": (GetBuilding, get_building, "Look up a building: type, size, facility manager and maintenance teams."),
     "query_readings": (QueryReadings, query_readings, "Get totals, averages, highest and lowest sensor values for a building and period."),
     "check_sop": (CheckSop, check_sop, "Find out if anything was wrong this week. Checks readings against an SOP's limits and returns incidents."),
@@ -157,7 +158,7 @@ def _schema(model) -> dict:
     return {"type": "object", "properties": props, "required": raw.get("required", [])}
 
 
-SCHEMAS = [{"type": "function", "function": {"name": n, "description": d, "parameters": _schema(m)}} for n, (m, _, d) in TOOLS.items()]
+SCHEMAS: list[dict] = [{"type": "function", "function": {"name": n, "description": d, "parameters": _schema(m)}} for n, (m, _, d) in TOOLS.items()]
 
 
 def run_tool(name: str, args, ctx) -> dict:

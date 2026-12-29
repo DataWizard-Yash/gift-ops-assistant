@@ -6,7 +6,6 @@ import httpx
 
 from . import config
 
-
 # Granite writes "GIFT\u2011T1" and "Tower\u202f1" with typographic characters. Phones send curly quotes.
 PLAIN = str.maketrans({**dict.fromkeys("\u2010\u2011\u2212", "-"), **dict.fromkeys("\u00a0\u2007\u2009\u202f", " "), "\u2018": "'", "\u2019": "'",
                        "\u200b": None, "\u2060": None, **{chr(0x2080 + d): str(d) for d in range(10)}})  # PM\u2082.5
@@ -57,7 +56,8 @@ def read_tool_calls(message: dict) -> tuple[list[dict], bool]:
         return [], True
     if "<tool_call>" not in text and not (text.startswith(("{", "[", "```")) and '"name"' in text):
         return [], False
-    calls, decoder = [], json.JSONDecoder()
+    calls: list[dict] = []
+    decoder = json.JSONDecoder()
     for m in re.finditer(r"\{", text):
         if calls and m.start() < calls[-1]["end"]:
             continue

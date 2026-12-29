@@ -1,0 +1,31 @@
+[tool.ruff]
+line-length = 180
+target-version = "py312"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, bugbear, comprehensions, pyupgrade, bandit (security), simplify
+select = ["E", "W", "F", "I", "B", "C4", "UP", "S", "SIM"]
+ignore = ["SIM905"]  # word lists are easier to read as "a b c".split()
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]                         # pytest uses plain asserts
+"scripts/*" = ["S310", "S603", "S607"]       # these only call localhost and this project's own docker compose
+
+[tool.mypy]
+python_version = "3.12"
+files = ["app"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90

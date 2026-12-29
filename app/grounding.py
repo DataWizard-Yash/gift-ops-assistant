@@ -4,6 +4,7 @@ Numbers, dates, times and IDs in the answer must appear in a tool result. Dates 
 operator's own message ("there is no data for 1 December"). Plain numbers may not.
 """
 import re
+from typing import Any
 
 from .data import dataset
 
@@ -23,7 +24,7 @@ NAMES = re.compile(r"\b(?:tower|data cent(?:re|er)) \d+\b", re.I)
 
 def parse(text: str) -> dict:
     """Splits text into dates, times, IDs and plain numbers, removing each kind as it is found."""
-    found = {"dates": set(), "times": set(), "ids": set(), "numbers": []}
+    found: dict[str, Any] = {"dates": set(), "times": set(), "ids": set(), "numbers": []}
 
     def take(pattern, handler):
         nonlocal text
