@@ -3,6 +3,7 @@ import threading
 import time
 from collections import defaultdict
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
@@ -22,10 +23,19 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
 
 
+class ChatResponse(BaseModel):
+    session_id: str
+    answer: str
+    tool_calls: list[dict] = Field(description="Each tool the model called, with its arguments and result")
+    steps: int = Field(description="Model calls used")
+    guard: Literal["passed", "corrected", "fallback"] = Field(description="Outcome of the answer check")
+    seconds: float
+
+
 def create_app(llm=None, db_path: str | None = None, warm_up: bool = True) -> FastAPI:
     llm = llm or Ollama()
     store = Store(db_path or config.DB_PATH)
-    locks = defaultdict(threading.Lock)  # one message at a time per session
+    locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)  # one message at a time per session
 
     def load_model():
         try:  # same system prompt and schemas as real requests, so this also fills the prompt cache
@@ -43,7 +53,7 @@ def create_app(llm=None, db_path: str | None = None, warm_up: bool = True) -> Fa
 
     app = FastAPI(title="GIFT City Ops Assistant", lifespan=lifespan)
 
-    @app.post("/chat")
+    @app.post("/chat", response_model=ChatResponse, responses={503: {"description": "The model server is unavailable"}})
     def chat(req: ChatRequest):
         started = time.perf_counter()
         try:
